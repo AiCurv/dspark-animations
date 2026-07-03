@@ -32,9 +32,10 @@ class DSparkExplanation(Scene):
         step_1_text = Text("Step 1: Drafts a block of tokens at once", font_size=18, color=ORANGE).to_edge(DOWN)
         self.play(Write(step_1_text))
 
-        for obj in token_objects:
+        for i, obj in enumerate(token_objects):
+            target_pos = token_objects[i].get_center()
             obj.move_to(draft_box.get_center())
-            self.play(obj.animate.move_to(token_objects[token_objects.index(obj)].get_center()), run_time=0.25)
+            self.play(obj.animate.move_to(target_pos), run_time=0.25)
         self.wait(1)
 
         # 4. Simulate Parallel Verification by the Big Model
