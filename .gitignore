@@ -1,0 +1,5 @@
+# Allow Manim animation scripts and GitHub Actions workflow
+!dspark_anim.py
+!.github/
+!.github/workflows/
+!.github/workflows/render_animation.yml

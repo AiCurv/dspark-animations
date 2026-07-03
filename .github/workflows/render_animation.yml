@@ -1,0 +1,33 @@
+name: Render Manim Animation
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+    - name: Install System Dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ffmpeg freeglut3-dev libpango1.0-dev
+    - name: Install Manim
+      run: |
+        python -m pip install --upgrade pip
+        pip install manim
+    - name: Render Animation
+      run: |
+        manim -qh dspark_anim.py DSparkExplanation --media_dir ./output
+    - name: Upload Video Artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: dspark-explanation-video
+        path: output/videos/dspark_anim/1080p60/DSparkExplanation.mp4
