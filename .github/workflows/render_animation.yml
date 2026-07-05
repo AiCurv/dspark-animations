@@ -25,9 +25,9 @@ jobs:
         pip install manim
     - name: Render Animation
       run: |
-        manim -qh dspark_anim.py DSparkExplanation --media_dir ./output
+        manim -qh dspark_anim.py DSparkVersusTraditional --media_dir ./output
     - name: Upload Video Artifact
       uses: actions/upload-artifact@v4
       with:
         name: dspark-explanation-video
-        path: output/videos/dspark_anim/1080p60/DSparkExplanation.mp4
+        path: output/videos/dspark_anim/1080p60/DSparkVersusTraditional.mp4

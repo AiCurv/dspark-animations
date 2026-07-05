@@ -1,61 +1,94 @@
 from manim import *
 
 
-class DSparkExplanation(Scene):
+class DSparkVersusTraditional(Scene):
 
     def construct(self):
-        # Title
-        title = Text("DeepSeek DSpark Mechanism", font_size=40, color=BLUE).to_edge(UP)
-        subtitle = Text("Speculative Decoding (Draft & Verify)", font_size=24, color=GRAY).next_to(title, DOWN)
-        self.play(Write(title), FadeIn(subtitle))
-        self.wait(1)
 
-        # 1. Create the Draft Box (The Scout)
-        draft_box = Rectangle(width=3.5, height=2, color=ORANGE, fill_opacity=0.1)
-        draft_box.shift(LEFT * 3)
-        draft_label = Text("Draft Model\n(Tiny & Fast)", font_size=20, color=ORANGE).move_to(draft_box.get_center())
-
-        # 2. Create the Target Box (The Judge)
-        target_box = Rectangle(width=3.5, height=2, color=GREEN, fill_opacity=0.1)
-        target_box.shift(RIGHT * 3)
-        target_label = Text("Target Model\n(DeepSeek-V4)", font_size=20, color=GREEN).move_to(target_box.get_center())
-        self.play(
-            Create(draft_box), Write(draft_label),
-            Create(target_box), Write(target_label)
-        )
-        self.wait(1)
-
-        # 3. Simulate the Semi-Autoregressive Draft Block Generation
-        tokens = ["DeepSeek", "makes", "inference", "much", "faster"]
-        token_objects = VGroup(*[Text(t, font_size=22) for t in tokens]).arrange(RIGHT, buff=0.3)
-        token_objects.next_to(draft_box, DOWN, buff=1.5).align_to(draft_box, LEFT)
-        step_1_text = Text("Step 1: Drafts a block of tokens at once", font_size=18, color=ORANGE).to_edge(DOWN)
-        self.play(Write(step_1_text))
-
-        for i, obj in enumerate(token_objects):
-            target_pos = token_objects[i].get_center()
-            obj.move_to(draft_box.get_center())
-            self.play(obj.animate.move_to(target_pos), run_time=0.25)
-        self.wait(1)
-
-        # 4. Simulate Parallel Verification by the Big Model
-        step_2_text = Text("Step 2: Big target model verifies all in ONE parallel pass", font_size=18, color=GREEN).to_edge(DOWN)
-        self.play(Transform(step_1_text, step_2_text))
-        arrows = VGroup(*[Arrow(start=obj.get_top(), end=target_box.get_bottom(), stroke_width=2, color=YELLOW) for obj in token_objects])
-        self.play(Create(arrows))
+        # Overall Title
+        title = Text("How DSpark Optimizes Inference", font_size=36, color=BLUE).to_edge(UP)
+        self.play(Write(title))
         self.wait(0.5)
+
+        # ---------------------------------------------------------------------
+        # SECTION 1: TRADITIONAL METHOD (TOP HALF)
+        # ---------------------------------------------------------------------
+        trad_title = Text("Traditional Autoregressive (1 by 1)", font_size=20, color=RED).shift(UP * 1.5).to_edge(LEFT)
+        trad_box = Rectangle(width=2.5, height=1.2, color=RED, fill_opacity=0.05).next_to(trad_title, RIGHT, buff=0.5)
+        trad_label = Text("Large LLM\nPass", font_size=14, color=RED).move_to(trad_box.get_center())
+
+        self.play(FadeIn(trad_title), Create(trad_box), Write(trad_label))
+
+        tokens_text = ["DeepSeek", "makes", "inference", "much", "faster"]
+        trad_tokens = VGroup(*[Text(t, font_size=18) for t in tokens_text]).arrange(RIGHT, buff=0.25).shift(UP * 0.3).to_edge(LEFT, buff=1.0)
+
+        # Animate traditional pass: Compute -> Output -> Compute -> Output
+        for i, token in enumerate(trad_tokens):
+            # Capture the final resting position BEFORE moving the token
+            target_pos = trad_tokens[i].get_center()
+            # Highlight the heavy model working
+            self.play(trad_box.animate.set_fill(RED, opacity=0.4), run_time=0.15)
+            token.move_to(trad_box.get_center())
+            self.play(
+                token.animate.move_to(target_pos),
+                trad_box.animate.set_fill(RED, opacity=0.05),
+                run_time=0.3
+            )
+        self.wait(1)
+
+        # Divider line
+        divider = Line(LEFT * 7, RIGHT * 7, color=GREY).shift(DOWN * 0.5)
+        self.play(Create(divider))
+
+        # ---------------------------------------------------------------------
+        # SECTION 2: DSPARK METHOD (BOTTOM HALF)
+        # ---------------------------------------------------------------------
+        dspark_title = Text("DeepSeek DSpark (Parallel Block Verify)", font_size=20, color=GREEN).shift(DOWN * 1.2).to_edge(LEFT)
+
+        draft_box = Rectangle(width=2.0, height=1.0, color=ORANGE, fill_opacity=0.05).shift(DOWN * 2.2).to_edge(LEFT, buff=1.0)
+        draft_label = Text("Draft Head\n(Fast Scout)", font_size=12, color=ORANGE).move_to(draft_box.get_center())
+
+        target_box = Rectangle(width=2.0, height=1.0, color=GREEN, fill_opacity=0.05).next_to(draft_box, RIGHT, buff=1.5)
+        target_label = Text("Target LLM\n(Parallel Judge)", font_size=12, color=GREEN).move_to(target_box.get_center())
+        self.play(FadeIn(dspark_title), Create(draft_box), Write(draft_label), Create(target_box), Write(target_label))
+
+        # Generate a block of tokens from the draft head simultaneously
+        dspark_tokens = VGroup(*[Text(t, font_size=18) for t in tokens_text]).arrange(RIGHT, buff=0.25).shift(DOWN * 3.2).to_edge(LEFT, buff=1.0)
+
+        # Fast burst draft phase
+        self.play(draft_box.animate.set_fill(ORANGE, opacity=0.4), run_time=0.2)
+        self.play(
+            LaggedStart(*[FadeIn(t, target_position=t.get_center()) for t in dspark_tokens], lag_ratio=0.1),
+            draft_box.animate.set_fill(ORANGE, opacity=0.05),
+            run_time=0.6
+        )
+        self.wait(0.5)
+
+        # Show verification paths targeting the main model all at once
+        arrows = VGroup(*[Arrow(start=t.get_top(), end=target_box.get_bottom(), stroke_width=1.5, color=YELLOW) for t in dspark_tokens])
+        self.play(target_box.animate.set_fill(GREEN, opacity=0.4), Create(arrows), run_time=0.4)
+        self.wait(0.5)
+
+        # Exact Speculative Decoding Cascade Rejection Logic:
+        # Let's fail at token index 3 ("much"). Therefore, index 3 and 4 must both be rejected.
         checkmarks = VGroup()
-        for i, obj in enumerate(token_objects):
-            if i < 4:
-                mark = Text("✓", color=GREEN, font_size=28).next_to(obj, DOWN, buff=0.2)
-            else:
-                mark = Text("✗", color=RED, font_size=28).next_to(obj, DOWN, buff=0.2)
+        for i, t in enumerate(dspark_tokens):
+            if i < 3:  # "DeepSeek", "makes", "inference" pass
+                mark = Text("✓", color=GREEN, font_size=22).next_to(t, DOWN, buff=0.15)
+            else:  # "much" fails, which cascade-kills "faster" automatically
+                mark = Text("✗", color=RED, font_size=22).next_to(t, DOWN, buff=0.15)
+                t.set_color(RED)  # visually color the killed tokens red
             checkmarks.add(mark)
 
-        self.play(Write(checkmarks), run_time=1)
+        self.play(Write(checkmarks))
+        self.play(target_box.animate.set_fill(GREEN, opacity=0.05), FadeOut(arrows), run_time=0.3)
         self.wait(1)
 
-        # 5. Clean up and Show Results
-        final_note = Text("Result: 60-85% reduction in latency!", font_size=22, color=WHITE).to_edge(DOWN)
-        self.play(FadeOut(arrows), FadeOut(step_1_text), Transform(subtitle, final_note))
-        self.wait(2)
+        # Explanatory caption (use GREY_A — the American GRAY_A does not exist in Manim CE)
+        explanation = Text(
+            "Token 4 failed validation, cascading automatic rejection to all following tokens.",
+            font_size=13, color=GREY_A
+        ).to_edge(DOWN, buff=0.2)
+
+        self.play(Write(explanation))
+        self.wait(2.5)
