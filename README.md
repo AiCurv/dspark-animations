@@ -1,16 +1,54 @@
 # manim-experiments
 
-A self-sustaining Manim (Community Edition) animation workspace. Every
-animation script in this repo is rendered by **GitHub Actions on every push
-to `master`** using the same Ubuntu + Python 3.11 + Manim CE environment,
-and the finished 1080p60 `.mp4` is uploaded as a workflow artifact you can
-download from the run page.
+A self-sustaining workspace for **Manim Community Edition** animation
+experiments. The repo is a sandbox: drop a Python file in, push, and
+GitHub Actions renders it at 1080p60 and uploads the `.mp4` as a
+downloadable artifact. No local install required.
 
-The first script, `dspark_anim.py`, renders a side-by-side comparison of
-traditional autoregressive decoding vs. DeepSeek's **DSpark** (Speculative
-Decoding: a small draft model proposes a block of tokens, the large target
-model verifies them all in one parallel pass, and any token that fails
-verification causes a cascade rejection of everything after it).
+The current scripts live as `*.py` files at the repo root, one scene
+(or a few related scenes) per file. As of the most recent commit the
+only script here is `dspark_anim.py`, but the pipeline doesn't care
+what you animate — math, ML papers, biology, music, anything
+Manim can express.
+
+## How to add a new animation (the only thing you need to do)
+
+1. **Add a script.** Create a new `.py` file in the repo root. Inside,
+   define a `Scene` subclass (Manim convention: class name in
+   `PascalCase`):
+
+   ```python
+   from manim import *
+
+   class MyNewScene(Scene):
+       def construct(self):
+           square = Square(color=BLUE)
+           self.play(Create(square))
+           self.wait(1)
+   ```
+
+2. **Wire it into the workflow.** Open
+   `.github/workflows/render_animation.yml` and add a matching
+   `manim -qh ... <MyNewScene>` step + `actions/upload-artifact` step
+   that points at the new `.mp4`. The existing `dspark_anim.py` step
+   is the template — copy it and change the class name and output
+   path on **both** lines.
+
+3. **Commit and push.**
+
+   ```bash
+   git add my_new_anim.py .github/workflows/render_animation.yml
+   git commit -m "feat: add <topic> animation"
+   git push origin master
+   ```
+
+4. **Watch the run.** Go to the **Actions** tab, open the running
+   workflow, and wait for it to finish. When it goes green, scroll
+   to the bottom of the run page and download the artifact — a
+   zipped `.mp4` you can play or share.
+
+That's the whole loop. The pipeline assumes nothing about what you
+animate.
 
 ## Repository layout
 
@@ -18,45 +56,23 @@ verification causes a cascade rejection of everything after it).
 .
 ├── .github/
 │   └── workflows/
-│       └── render_animation.yml   # CI: render every script on push
-├── dspark_anim.py                 # the only animation script so far
+│       └── render_animation.yml   # one render step per scene
+├── dspark_anim.py                 # example script (Speculative Decoding)
 ├── .gitignore                     # allowlist: only animation files are tracked
 └── README.md                      # this file
 ```
 
-## Render the existing animation (GitHub)
-
-Nothing to install locally. Just:
-
-```bash
-git add dspark_anim.py
-git commit -m "tweak: ..."
-git push origin master
-```
-
-Then go to **Actions → Render Manim Animation** to watch the render
-progress. When it succeeds, scroll to the bottom of the run page and
-download the artifact `dspark-explanation-video` (a zipped `.mp4`).
-
-You can also trigger a render without pushing from the **Run workflow**
-button on the Actions tab.
-
-## Add a new animation
-
-1. Add a new `*.py` file alongside `dspark_anim.py`. Define a class that
-   extends `Scene` (Manim convention: class name in `PascalCase`).
-2. Extend `.github/workflows/render_animation.yml` so it renders your new
-   class and uploads the matching artifact. The current workflow is
-   parameterised on the class name and the artifact path — keep the same
-   pattern for new scenes.
-3. Push. The action renders and uploads the video.
+The repo root may contain other folders (`Articles/`, `Images/`,
+`About.md`, `Downloads/`, etc.) that are part of the user's broader
+workspace but are not part of the animation repo. They are excluded
+from git by the allowlist in `.gitignore`. Don't commit them.
 
 ## Render locally (optional, fast iteration)
 
-You can render on your own machine, but **the GitHub Actions runner is
-the source of truth** — it uses the same pinned Python 3.11 and Manim CE
-that the user expects, so always re-verify there before declaring
-something done.
+You can render on your own machine, but **the GitHub Actions runner
+is the source of truth** — that is the environment the video is
+shipped from. Use a local render for fast iteration, then push and
+let CI render the final version.
 
 ```bash
 sudo apt-get update
@@ -67,184 +83,196 @@ pip install --upgrade pip
 pip install manim
 
 # Quick low-quality preview (~5–10× faster)
-manim -ql dspark_anim.py DSparkVersusTraditional
+manim -ql my_new_anim.py MyNewScene
 
 # Full 1080p60 (matches the CI output)
-manim -qh dspark_anim.py DSparkVersusTraditional
+manim -qh my_new_anim.py MyNewScene
 ```
 
-The output `.mp4` lands in `media/videos/<script>/1080p60/<SceneName>.mp4`
-by default, or wherever you pointed `--media_dir`.
+Output lands in `media/videos/<script>/1080p60/<SceneName>.mp4`, or
+wherever you pointed `--media_dir`.
 
 ---
 
 ## Agent Notes
 
-A short playbook for the next AI agent (or human) that opens this repo
-to add another animation. These are the things that actually bit us.
+A short playbook for the next AI agent (or human) that opens this
+repo to add or fix an animation. These are the things that actually
+bit the original setup.
 
-### 1. The CI is the source of truth
+### 1. The CI run is the verdict, not the push
 
-We don't trust a local `manim` render as proof that the animation works.
-The GitHub Actions runner uses a clean Ubuntu 24.04 + Python 3.11 + Manim
-CE install, and that is the environment the video is shipped from. After
-you change a script, push and let CI render it. If you want a local sanity
-check first, use `-ql` for speed, but the build is the verdict.
+A successful `git push` only means GitHub accepted the commit. The
+build can still fail. **Always wait for the workflow run to reach
+`completed` with `conclusion: success` before telling the user
+"done."** Watch the run, then either:
+- confirm success and give the user the artifact download link, or
+- download the run logs, find the failing step, fix it, push again,
+  and re-watch.
 
-### 2. Match the workflow to the scene
+The fastest ways to get logs:
 
-The CI command and the artifact path both hard-code the class name:
+```bash
+# via gh CLI (after `gh auth login`)
+gh run watch
+gh run download <run-id>     # unzips logs into ./<run-id>/
+
+# via API
+curl -sS -H "Authorization: token $GH_TOKEN" \
+  "https://api.github.com/repos/AiCurv/manim-experiments/actions/runs?per_page=1"
+
+# full log zip
+curl -sSL -H "Authorization: token $GH_TOKEN" \
+  "https://api.github.com/repos/AiCurv/manim-experiments/actions/runs/<id>/logs" \
+  -o logs.zip
+```
+
+### 2. Match the workflow step to the scene
+
+The CI command and the upload path both hard-code the class name:
 
 ```yaml
 - name: Render Animation
-  run: |
-    manim -qh dspark_anim.py DSparkVersusTraditional --media_dir ./output
+  run: manim -qh <script>.py <SceneName> --media_dir ./output
 - name: Upload Video Artifact
   uses: actions/upload-artifact@v4
   with:
-    name: dspark-explanation-video
-    path: output/videos/dspark_anim/1080p60/DSparkVersusTraditional.mp4
+    name: <artifact-name>
+    path: output/videos/<script>/1080p60/<SceneName>.mp4
 ```
 
-When you add a new scene, change **both** lines to your new class name.
-A mismatch between the rendered class and the upload path silently
+When you add a new scene, change **all four** placeholders. A
+mismatch between the rendered class and the upload path silently
 uploads a stale or missing video. (`-qh` produces `1080p60/`, not
-`1080p30/`, despite the file sometimes being labelled 60fps elsewhere.)
+`1080p30/` — Manim always pairs `qh` with 60fps even though the
+folder name could mislead you.)
 
-### 3. Manim CE uses British spelling for colors
+### 3. The workflow renders one class at a time
+
+The existing `render_animation.yml` runs `manim` once per scene. If
+you want a single push to render N scenes, copy the `Render
+Animation` + `Upload Video Artifact` pair N times. There is no
+"render everything in this folder" job — by design, so each scene's
+failure is isolated and doesn't block the others.
+
+### 4. Manim CE uses British spelling for colors
 
 `GRAY_A` does not exist. Use `GREY_A`. Same for any other `*GRAY*`
-identifier — the library consistently uses `GREY`. If a stack trace
-says `NameError: name 'GRAY_A' is not defined`, this is why.
+identifier — the library consistently uses `GREY`. A `NameError`
+on a color constant is almost always this.
 
-### 4. `VGroup` has no `.index()` method
+### 5. `VGroup` is not a `list`
 
-This bit us on the first run:
-
-```python
-self.play(obj.animate.move_to(token_objects[token_objects.index(obj)].get_center()))
-```
-
-`token_objects` is a `VGroup`, not a list — it has no `.index()`. Use
-`enumerate` and capture the target position **before** you mutate
-`obj.move_to(...)` (mutating during the loop also caused subtle
-drift):
+`VGroup` has no `.index()`, no `.append()` (use `.add()`), and you
+cannot use `len()`-style positional indexing. For index-aware
+loops, use `enumerate`:
 
 ```python
-for i, obj in enumerate(token_objects):
-    target_pos = token_objects[i].get_center()
-    obj.move_to(draft_box.get_center())
-    self.play(obj.animate.move_to(target_pos), run_time=0.25)
+for i, mob in enumerate(my_vgroup):
+    target_pos = my_vgroup[i].get_center()
+    mob.move_to(elsewhere)
+    self.play(mob.animate.move_to(target_pos))
 ```
 
-### 5. Watch CI before declaring victory
+Capture the target position *before* mutating `mob` if the source
+position depends on the group's current layout — moving a child of
+a `VGroup` can reflow siblings.
 
-When you push, **wait for the GitHub Actions run to finish before
-responding to the user.** A push is not "done" — the build is. Watch
-the run, then either:
-- confirm success and give the user the artifact download link, or
-- download the run logs (`gh run download` or the Actions UI), find
-  the failing step, fix it, push again, and re-watch.
+### 6. Common Manim API footguns
 
-The fastest way to grab logs is via the API:
+These show up in stack traces often:
 
-```bash
-# 1. trigger
-curl -X POST -H "Authorization: token $GH_TOKEN" \
-  "https://api.github.com/repos/AiCurv/manim-experiments/actions/workflows/render_animation.yml/dispatches" \
-  -d '{"ref":"master"}'
+- `FadeIn(target_position=...)` — fine, but `target_position` is the
+  *starting* position, not the destination. If you pass
+  `target_position=obj.get_center()` and `obj` is at its own
+  center, you get a stationary fade.
+- `Text("...")` defaults to a `Pango`-rendered text without a
+  custom font; if you need ASCII-only or non-default fonts, pass
+  `font="..."` explicitly.
+- `MathTex(...)` requires a working LaTeX install on the renderer;
+  the GitHub runner ships with `texlive-latex-extra`-equivalent
+  packages, so it works. Local rendering may need
+  `sudo apt install texlive-full`.
+- `self.wait(N)` is in seconds, not frames. `run_time=N` is also
+  seconds. Don't confuse them with `60` for "60 frames."
 
-# 2. poll
-curl -sS -H "Authorization: token $GH_TOKEN" \
-  "https://api.github.com/repos/AiCurv/manim-experiments/actions/runs?per_page=1"
-```
+### 7. The `.gitignore` is an allowlist
 
-Or use the GitHub CLI: `gh run watch`.
-
-### 6. Cascade rejection is a `VGroup` membership test, not an index
-
-The DSpark scene has a key moment: when token #3 ("much") fails
-verification, every token after it is also rejected by the target
-model, even ones that would have been correct. The animation builds
-this with a `VGroup` of "rejected" marks and a `for` loop that adds a
-mark to every token with `i >= fail_index`. Keep the logic in
-`enumerate` form (`for i, obj in enumerate(token_objects)`) so the
-condition is readable and correct.
-
-### 7. The `.gitignore` is an allowlist, not a denylist
-
-This repo's root is shared with other personal files (Articles/,
-Images/, About.md, Downloads/, etc.) that should not be committed. The
-`.gitignore` denies everything (`*`) and then explicitly allowlists
-the animation files. **When you add a new file that should be
-committed** (e.g. another script, a Dockerfile, a `requirements.txt`,
-or a `README.md`), add it to the allowlist or `git add` will refuse
-with `The following paths are ignored by one of your .gitignore files`.
+The repo root is shared with other personal files that should not
+be committed (`Articles/`, `Images/`, `About.md`, `Downloads/`).
+`.gitignore` denies everything (`*`) and then explicitly
+allowlists the files that belong here. **When you add a new file
+that should be committed** (a new script, a Dockerfile, a
+`requirements.txt`, a `CHANGELOG.md`), add it to the allowlist or
+`git add` will refuse with
+`The following paths are ignored by one of your .gitignore files`.
 
 The current allowlist:
 
 ```
-!dspark_anim.py
+!<your_script>.py          # add one line per new script
 !README.md
 !.github/
 !.github/workflows/
 !.github/workflows/render_animation.yml
 ```
 
-### 8. Don't echo secret values
+### 8. Don't echo or persist credentials
 
-When pushing via the GitHub API or `git push`, credentials end up in
-`.git/config` if you put them in the remote URL. After the push, reset
-the remote URL to the clean form so the credential doesn't sit on
-disk:
+When pushing via the GitHub API or `git push`, credentials end up
+in `.git/config` if you put them in the remote URL. After the
+push, reset the remote URL to the clean form so the credential
+doesn't sit on disk:
 
 ```bash
 git remote set-url origin https://github.com/AiCurv/manim-experiments.git
 ```
 
-`cat .git/config` should show the URL without a `x-access-token:...@`
-prefix. Use environment variables for credentials (`$GH_TOKEN`),
-never `echo $SECRET` to "verify" them — just trust that they're set.
+`cat .git/config` should show the URL without a
+`x-access-token:...@` prefix. Use environment variables for
+credentials (`$GH_TOKEN`); never `echo $SECRET` to "verify" they
+are set.
 
-### 9. Container question: do you need Docker?
+### 9. Don't add a Dockerfile prematurely
 
 A Dockerfile is **not necessary** for this workflow. The GitHub
-Actions runner is already a clean, ephemeral Ubuntu environment with
-the same system packages the Dockerfile would install (ffmpeg,
-libpango, freeglut), and `actions/setup-python` + `pip install manim`
-gives a deterministic Python install in ~60 seconds. Wrapping that
-in a Docker image would add an extra build layer, slow CI down, and
-give no real reproducibility win because the Dockerfile's base image
-and the runner's image would still need to be reconciled.
+Actions runner is already a clean, ephemeral Ubuntu environment
+with the same system packages a Dockerfile would install
+(ffmpeg, libpango, freeglut), and `actions/setup-python` + `pip
+install manim` gives a deterministic Python install in ~60
+seconds. Wrapping that in a Docker image adds build time, image
+versioning, base-image CVE churn, and a "works on my machine"
+mismatch with the runner.
 
 Reach for Docker only if one of these becomes true:
-- You start rendering animations that need GPU/CUDA (Manim GL, Cairo
-  GL backends) and want to pin a specific driver stack.
-- You want to render locally on macOS or Windows without dealing with
-  the per-platform Manim install dance.
-- A scene needs a non-Python system dependency (e.g. a custom LaTeX
-  package) that is painful to install on the runner.
+- You start rendering animations that need GPU/CUDA (Manim GL,
+  Cairo GL backends) and want to pin a specific driver stack.
+- You want to render locally on macOS or Windows without dealing
+  with per-platform Manim install steps.
+- A scene needs a non-Python system dependency (e.g. a custom
+  LaTeX package) that is painful to install on the runner.
 
-None of those apply yet, so the current setup stays.
-
-### 10. Verifying the artifact
+### 10. Verifying an artifact
 
 After a successful run, the artifact lives at
-`output/videos/dspark_anim/1080p60/<SceneName>.mp4` in the runner
-workspace. To verify locally:
+`output/videos/<script>/1080p60/<SceneName>.mp4` in the runner
+workspace. To verify:
 
 ```bash
 ffprobe -v error -show_entries format=duration,size \
   -show_entries stream=codec_name,width,height,r_frame_rate \
-  DSparkVersusTraditional.mp4
+  <SceneName>.mp4
 ```
 
-Expect `1920×1080`, `60/1` fps, h264, and a few seconds long.
+Expect `1920×1080`, `60/1` fps, h264. If any of those differ,
+investigate — something in the render chain changed.
 
 ---
 
 ## License
 
-Code is for personal use. DeepSeek and the "DSpark" name belong to
-DeepSeek AI; this animation is an educational explanation of the
-publicly described Speculative Decoding technique.
+Code in this repository is for personal use. The visual content of
+any individual script is owned by its author; if you reuse or
+republish an animation, credit the source material it explains
+(whatever paper, concept, or idea the animation was built to
+communicate).
