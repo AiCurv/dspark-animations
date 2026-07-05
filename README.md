@@ -11,7 +11,99 @@ only script here is `dspark_anim.py`, but the pipeline doesn't care
 what you animate — math, ML papers, biology, music, anything
 Manim can express.
 
-## How to add a new animation (the only thing you need to do)
+## Using this repo with an AI agent
+
+The whole point of this repo is that **you don't have to write any
+Python to get a new animation.** The intended workflow is:
+
+1. **Open a chat with an AI agent** (this one, or any coding agent
+   that can read files, run `git`, and call the GitHub API).
+2. **Give it the repo URL** and the access it needs to push on your
+   behalf (see "Giving an agent access" below).
+3. **Describe what you want animated.** A few sentences are
+   enough. Examples:
+   - "Make a 30-second explainer of how diffusion models work,
+     showing the noise schedule and denoising step."
+   - "Animate the convergence of a harmonic series vs a p-series
+     with p > 1."
+   - "Explain the Lottery Ticket Hypothesis — show the
+     prune-and-retrain loop with weight magnitudes."
+   - "I just read the [paper title / arxiv link], make a video
+     about the main idea."
+4. **The agent writes the Manim script, updates the workflow,
+   commits, pushes, and waits for CI.** When CI goes green, the
+   agent gives you a link to download the rendered `.mp4`.
+5. **You watch the video.** If you want changes ("slower", "more
+   detail on step 3", "different colors"), just ask in plain
+   language. The agent edits the script, re-pushes, CI re-renders.
+   Iterate as many times as you want — each render is ~2 minutes
+   on the free GitHub tier and costs $0.
+
+You can do this from any device, including a phone, because the
+agent is the one running commands. You just need to be able to
+chat.
+
+### Giving an agent access
+
+The agent needs to be able to push commits to this repo. There are
+three levels of access, in increasing order of trust and
+decreasing order of friction:
+
+**1. Paste a Personal Access Token (PAT) into the chat (simplest).**
+   - Go to https://github.com/settings/tokens?type=beta
+   - Click **Generate new token** → **Fine-grained**.
+   - Resource owner: your account. Repository access: **Only select
+     repositories** → `manim-experiments`.
+   - Permissions: **Contents: Read and write** + **Actions: Read
+     and write** (the agent needs Actions to read CI logs and
+     trigger runs).
+   - Generate, copy the `github_pat_...` string, paste it into
+     the chat.
+   - **Caveats:** the token is in the chat history. Rotate it
+     (delete + regenerate) after each session you don't fully
+     trust, or set a short expiry. Fine-grained scoping (above)
+     limits the blast radius if it leaks.
+
+**2. OAuth / GitHub App integration (safer, supported by some
+   agents).** Some agents (including this one) can connect to
+   GitHub via a one-time OAuth flow that doesn't expose the token
+   to the chat. The agent surfaces a "Connect GitHub" button, you
+   click it, you authorize the scope, and the agent gets a
+   short-lived token. Revoke from https://github.com/settings/
+   applications at any time.
+
+**3. Local `gh` CLI auth (best for desktop agents).** If the
+   agent runs on your machine (not in a browser), run
+   `gh auth login` once. The agent will use the `gh` CLI which
+   handles credentials securely. It can also use the device-code
+   flow inline:
+   `gh auth login --web --git-protocol https`.
+
+For most "make me a video" sessions, **option 1 with a
+fine-grained token limited to this single repo** is the right
+balance of simplicity and safety. The agent only ever needs
+`Contents: write` and `Actions: read` on this one repo.
+
+### What to tell the agent on first contact
+
+When you start a new chat, paste this (or similar) so the agent
+knows the setup:
+
+> I'm using https://github.com/AiCurv/manim-experiments for all my
+> Manim animations. The pipeline is set up: there's a workflow
+> that renders any `*.py` file at the repo root and uploads the
+> `.mp4` as a workflow artifact. Read the README first, especially
+> the "How to add a new animation" and "Agent Notes" sections.
+> Then make me an animation of [TOPIC].
+
+That single paragraph tells the agent: don't reinvent the
+pipeline, don't install Manim locally, don't render and upload
+manually — just write the script, update the workflow, push, and
+poll CI.
+
+---
+
+## How to add a new animation (manually, without an agent)
 
 1. **Add a script.** Create a new `.py` file in the repo root. Inside,
    define a `Scene` subclass (Manim convention: class name in
