@@ -1,5 +1,8 @@
-# Allow Manim animation scripts and GitHub Actions workflow
+# Manim animation repo — only animation-related files get committed.
+# The workspace root is shared with non-animation files (About.md, Articles/,
+# Images/); deny by default, allowlist what belongs here.
 !dspark_anim.py
+!README.md
 !.github/
 !.github/workflows/
 !.github/workflows/render_animation.yml
